@@ -1,0 +1,2195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NIFTY50 AI Analytics Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg-primary: #060810;
+    --bg-secondary: #0c0f1a;
+    --bg-card: #0f1220;
+    --bg-card2: #131726;
+    --border: rgba(99,132,255,0.12);
+    --border-bright: rgba(99,132,255,0.3);
+    --text-primary: #e8ecff;
+    --text-secondary: #7a85b0;
+    --text-muted: #404668;
+    --accent-blue: #4d7eff;
+    --accent-cyan: #00d4ff;
+    --accent-green: #00e87a;
+    --accent-red: #ff4d6d;
+    --accent-amber: #ffbe3d;
+    --accent-purple: #b06eff;
+    --font-mono: 'IBM Plex Mono', monospace;
+    --font-sans: 'Space Grotesk', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.5;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ---- TOP NAV ---- */
+  .topbar {
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo {
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--accent-cyan);
+    letter-spacing: 0.08em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .logo-dot { width: 8px; height: 8px; background: var(--accent-green); border-radius: 50%; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+
+  .nav-tabs { display: flex; gap: 2px; }
+  .nav-tab {
+    padding: 6px 14px;
+    font-size: 11px;
+    font-weight: 500;
+    font-family: var(--font-mono);
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+    border: 1px solid transparent;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+    background: none;
+    text-transform: uppercase;
+  }
+  .nav-tab:hover { color: var(--text-primary); border-color: var(--border); }
+  .nav-tab.active { color: var(--accent-cyan); border-color: rgba(0,212,255,0.3); background: rgba(0,212,255,0.05); }
+
+  .topbar-right { display: flex; align-items: center; gap: 16px; }
+  .live-badge {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(0,232,122,0.1);
+    border: 1px solid rgba(0,232,122,0.3);
+    border-radius: 4px;
+    padding: 4px 10px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--accent-green);
+    letter-spacing: 0.1em;
+  }
+  .live-dot { width: 6px; height: 6px; background: var(--accent-green); border-radius: 50%; animation: pulse 1s infinite; }
+
+  .nifty-price {
+    font-family: var(--font-mono);
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .nifty-change { font-family: var(--font-mono); font-size: 11px; color: var(--accent-green); }
+
+  /* ---- LAYOUT ---- */
+  .main { display: flex; height: calc(100vh - 52px); overflow: hidden; }
+
+  .sidebar {
+    width: 52px;
+    background: var(--bg-secondary);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 0;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .sidebar-icon {
+    width: 38px; height: 38px;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    color: var(--text-muted);
+    border: 1px solid transparent;
+    font-size: 16px;
+  }
+  .sidebar-icon:hover { color: var(--text-primary); background: rgba(255,255,255,0.05); }
+  .sidebar-icon.active { color: var(--accent-blue); background: rgba(77,126,255,0.1); border-color: rgba(77,126,255,0.25); }
+
+  .content { flex: 1; overflow-y: auto; padding: 20px; background: var(--bg-primary); }
+
+  /* ---- DASHBOARD VIEWS ---- */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ---- GRID ---- */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 16px; }
+  .grid-5 { display: grid; grid-template-columns: repeat(5,1fr); gap: 12px; margin-bottom: 16px; }
+
+  /* ---- CARDS ---- */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(77,126,255,0.4), transparent);
+  }
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .card-title {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .card-badge {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    letter-spacing: 0.08em;
+  }
+  .badge-green { background: rgba(0,232,122,0.1); color: var(--accent-green); border: 1px solid rgba(0,232,122,0.25); }
+  .badge-red { background: rgba(255,77,109,0.1); color: var(--accent-red); border: 1px solid rgba(255,77,109,0.25); }
+  .badge-amber { background: rgba(255,190,61,0.1); color: var(--accent-amber); border: 1px solid rgba(255,190,61,0.25); }
+  .badge-blue { background: rgba(77,126,255,0.1); color: var(--accent-blue); border: 1px solid rgba(77,126,255,0.25); }
+  .badge-cyan { background: rgba(0,212,255,0.1); color: var(--accent-cyan); border: 1px solid rgba(0,212,255,0.25); }
+  .badge-purple { background: rgba(176,110,255,0.1); color: var(--accent-purple); border: 1px solid rgba(176,110,255,0.25); }
+
+  /* ---- STAT CARDS ---- */
+  .stat-value {
+    font-family: var(--font-mono);
+    font-size: 26px;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.1;
+    margin-bottom: 4px;
+  }
+  .stat-label { font-size: 11px; color: var(--text-secondary); }
+  .stat-sub { font-family: var(--font-mono); font-size: 11px; color: var(--accent-green); margin-top: 4px; }
+  .stat-sub.neg { color: var(--accent-red); }
+
+  /* ---- PROBABILITY WHEEL ---- */
+  .prob-container { display: flex; align-items: center; gap: 20px; }
+  .prob-wheel-wrap { position: relative; width: 120px; height: 120px; flex-shrink: 0; }
+  .prob-wheel-wrap canvas { width: 120px !important; height: 120px !important; }
+  .prob-wheel-center {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    pointer-events: none;
+  }
+  .prob-wheel-center .val { font-family: var(--font-mono); font-size: 18px; font-weight: 600; color: var(--accent-green); }
+  .prob-wheel-center .lbl { font-size: 9px; color: var(--text-secondary); letter-spacing: 0.1em; }
+  .prob-bars { flex: 1; }
+  .prob-bar-row { margin-bottom: 8px; }
+  .prob-bar-label { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 4px; }
+  .prob-bar-label .name { color: var(--text-secondary); font-family: var(--font-mono); font-size: 10px; }
+  .prob-bar-label .pct { font-family: var(--font-mono); font-weight: 600; font-size: 11px; }
+  .prob-bar-track { height: 5px; background: rgba(255,255,255,0.06); border-radius: 3px; overflow: hidden; }
+  .prob-bar-fill { height: 100%; border-radius: 3px; transition: width 1s ease; }
+
+  /* ---- GAUGE ---- */
+  .gauge-wrap { position: relative; display: flex; flex-direction: column; align-items: center; }
+  .gauge-label { font-family: var(--font-mono); font-size: 20px; font-weight: 600; margin-top: -10px; }
+  .gauge-sub { font-size: 10px; color: var(--text-secondary); letter-spacing: 0.08em; margin-top: 2px; }
+
+  /* ---- PREDICTION CONE ---- */
+  .cone-chart-wrap { position: relative; height: 220px; }
+
+  /* ---- VOL SURFACE ---- */
+  .vol-table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 10px; }
+  .vol-table th { color: var(--text-muted); padding: 4px 8px; font-weight: 400; text-align: center; border-bottom: 1px solid var(--border); }
+  .vol-table td { padding: 4px 8px; text-align: center; border-bottom: 1px solid rgba(99,132,255,0.05); }
+  .vol-cell { border-radius: 3px; padding: 3px 6px; font-weight: 500; display: inline-block; min-width: 42px; }
+
+  /* ---- OI HEATMAP ---- */
+  .heatmap-wrap { overflow-x: auto; }
+  .heatmap-table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 10px; }
+  .heatmap-table th { padding: 6px 8px; color: var(--text-muted); font-weight: 400; text-align: center; border-bottom: 1px solid var(--border); font-size: 9px; letter-spacing: 0.08em; }
+  .heatmap-table td { padding: 5px 8px; text-align: right; border-bottom: 1px solid rgba(99,132,255,0.04); }
+  .heatmap-table td.strike { text-align: center; font-weight: 600; color: var(--text-primary); }
+  .heatmap-table td.atm { background: rgba(255,190,61,0.08); }
+  .heat-cell { border-radius: 2px; padding: 2px 5px; display: inline-block; min-width: 60px; text-align: right; }
+
+  /* ---- STRATEGY CARDS ---- */
+  .strat-card {
+    background: var(--bg-card2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .strat-card:hover { border-color: var(--border-bright); }
+  .strat-card.top { border-color: rgba(0,232,122,0.3); background: rgba(0,232,122,0.03); }
+  .strat-rank { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); width: 22px; flex-shrink: 0; }
+  .strat-name { font-weight: 600; font-size: 13px; flex: 1; }
+  .strat-meta { font-size: 10px; color: var(--text-secondary); font-family: var(--font-mono); }
+  .strat-score { text-align: right; }
+  .strat-score .score-val { font-family: var(--font-mono); font-size: 16px; font-weight: 600; }
+  .strat-score .score-lbl { font-size: 9px; color: var(--text-muted); }
+  .score-bar-mini { width: 60px; height: 4px; background: rgba(255,255,255,0.06); border-radius: 2px; margin-top: 4px; overflow: hidden; }
+  .score-bar-fill { height: 100%; border-radius: 2px; }
+
+  /* ---- GREEKS SECTION ---- */
+  .greeks-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; }
+  .greek-card {
+    background: var(--bg-card2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+    text-align: center;
+  }
+  .greek-symbol { font-family: serif; font-size: 28px; line-height: 1; margin-bottom: 6px; }
+  .greek-val { font-family: var(--font-mono); font-size: 20px; font-weight: 600; }
+  .greek-lbl { font-size: 9px; color: var(--text-muted); letter-spacing: 0.1em; margin-top: 3px; }
+
+  /* ---- FLOW TABLE ---- */
+  .flow-table { width: 100%; border-collapse: collapse; }
+  .flow-table th { font-family: var(--font-mono); font-size: 9px; color: var(--text-muted); padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--border); letter-spacing: 0.1em; text-transform: uppercase; }
+  .flow-table td { padding: 8px 10px; border-bottom: 1px solid rgba(99,132,255,0.05); font-size: 12px; }
+  .flow-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  /* ---- RISK METER ---- */
+  .risk-meter { display: flex; flex-direction: column; gap: 10px; }
+  .risk-row { display: flex; align-items: center; gap: 10px; }
+  .risk-name { font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary); width: 80px; flex-shrink: 0; }
+  .risk-bar-track { flex: 1; height: 8px; background: rgba(255,255,255,0.06); border-radius: 4px; overflow: hidden; }
+  .risk-bar-fill { height: 100%; border-radius: 4px; transition: width 1s; }
+  .risk-val { font-family: var(--font-mono); font-size: 11px; font-weight: 600; width: 50px; text-align: right; flex-shrink: 0; }
+
+  /* ---- AI EXPLANATION ---- */
+  .ai-block {
+    background: rgba(77,126,255,0.04);
+    border: 1px solid rgba(77,126,255,0.15);
+    border-radius: 8px;
+    padding: 16px;
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--text-secondary);
+    position: relative;
+  }
+  .ai-block::before {
+    content: 'AI ANALYSIS';
+    position: absolute; top: -8px; left: 12px;
+    background: var(--bg-card);
+    padding: 0 8px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--accent-blue);
+    letter-spacing: 0.12em;
+  }
+  .ai-block p { margin-bottom: 6px; }
+  .ai-block strong { color: var(--text-primary); font-weight: 500; }
+
+  /* ---- REGIME TIMELINE ---- */
+  .regime-timeline { display: flex; height: 32px; border-radius: 4px; overflow: hidden; margin: 12px 0; }
+  .regime-seg { display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 8px; letter-spacing: 0.05em; font-weight: 500; transition: flex 0.5s; }
+
+  /* ---- TERM STRUCTURE ---- */
+  .term-wrap { height: 160px; position: relative; }
+
+  /* ---- BACKTEST TABLE ---- */
+  .bt-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .bt-table th { font-family: var(--font-mono); font-size: 9px; color: var(--text-muted); padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--border); letter-spacing: 0.08em; }
+  .bt-table th:first-child { text-align: left; }
+  .bt-table td { padding: 7px 10px; text-align: right; border-bottom: 1px solid rgba(99,132,255,0.04); font-family: var(--font-mono); }
+  .bt-table td:first-child { text-align: left; font-family: var(--font-sans); color: var(--text-primary); font-weight: 500; }
+
+  /* ---- WHAT-IF SIMULATOR ---- */
+  .sim-slider-wrap { margin-bottom: 14px; }
+  .sim-slider-label { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 11px; }
+  .sim-slider-label span:first-child { color: var(--text-secondary); font-family: var(--font-mono); font-size: 10px; }
+  .sim-slider-label span:last-child { font-family: var(--font-mono); font-weight: 600; color: var(--accent-cyan); }
+  input[type=range] {
+    width: 100%; height: 4px; -webkit-appearance: none;
+    background: rgba(255,255,255,0.1); border-radius: 2px; outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px;
+    border-radius: 50%; background: var(--accent-cyan);
+    cursor: pointer; border: 2px solid var(--bg-primary);
+  }
+
+  /* ---- SECTION HEADER ---- */
+  .section-hdr {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 16px;
+    padding-bottom: 10px; border-bottom: 1px solid var(--border);
+  }
+  .section-hdr h2 { font-size: 14px; font-weight: 600; }
+  .section-hdr .sub { font-size: 11px; color: var(--text-secondary); font-family: var(--font-mono); }
+
+  /* ---- MINI SPARKLINE ---- */
+  .sparkline-row { display: flex; align-items: center; gap: 8px; }
+
+  /* ---- GLOBAL VARS ---- */
+  .global-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; }
+  .global-item {
+    background: var(--bg-card2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+  }
+  .global-item .g-name { font-size: 10px; color: var(--text-muted); font-family: var(--font-mono); margin-bottom: 4px; }
+  .global-item .g-val { font-family: var(--font-mono); font-size: 15px; font-weight: 600; }
+  .global-item .g-chg { font-family: var(--font-mono); font-size: 10px; margin-top: 2px; }
+
+  /* ---- ANIMATED ENTRY ---- */
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px);} to{opacity:1;transform:translateY(0);} }
+  .card, .strat-card, .greek-card { animation: fadeIn 0.3s ease both; }
+
+  /* ---- SCROLLBAR ---- */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(99,132,255,0.2); border-radius: 2px; }
+
+  /* ---- CHART SIZING ---- */
+  .chart-wrap { position: relative; }
+  .h160 { height: 160px; }
+  .h200 { height: 200px; }
+  .h220 { height: 220px; }
+  .h260 { height: 260px; }
+  .h280 { height: 280px; }
+
+  .page-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .page-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .col-span-2 { grid-column: span 2; }
+  .col-span-3 { grid-column: span 3; }
+
+  .divider { height: 1px; background: var(--border); margin: 16px 0; }
+
+  .tag {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    letter-spacing: 0.06em;
+    margin-right: 4px;
+  }
+
+  .tooltip-hint { font-size: 10px; color: var(--text-muted); font-family: var(--font-mono); }
+
+  .ai-report-section { margin-bottom: 20px; }
+  .ai-report-section h3 { font-size: 12px; font-weight: 600; color: var(--accent-cyan); font-family: var(--font-mono); letter-spacing: 0.08em; margin-bottom: 8px; text-transform: uppercase; }
+  .report-list { list-style: none; }
+  .report-list li { padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--text-secondary); display: flex; justify-content: space-between; align-items: center; }
+  .report-list li:last-child { border: none; }
+  .report-list li strong { color: var(--text-primary); }
+
+  .confidence-bar-wrap { margin: 12px 0; }
+  .confidence-bar-bg { height: 10px; background: rgba(255,255,255,0.05); border-radius: 5px; overflow: hidden; }
+  .confidence-bar-fill { height: 100%; border-radius: 5px; background: linear-gradient(90deg, var(--accent-blue), var(--accent-cyan)); }
+  .confidence-label { font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary); margin-bottom: 4px; display: flex; justify-content: space-between; }
+
+  .selected-strat-detail { display: none; }
+  .selected-strat-detail.show { display: block; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div style="display:flex;align-items:center;gap:24px;">
+    <div class="logo">
+      <div class="logo-dot"></div>
+      QUANTEDGE·AI
+    </div>
+    <nav class="nav-tabs">
+      <button class="nav-tab active" onclick="switchView('regime')">REGIME</button>
+      <button class="nav-tab" onclick="switchView('prediction')">PREDICTION</button>
+      <button class="nav-tab" onclick="switchView('volatility')">VOLATILITY</button>
+      <button class="nav-tab" onclick="switchView('options')">OPTION CHAIN</button>
+      <button class="nav-tab" onclick="switchView('strategies')">STRATEGIES</button>
+      <button class="nav-tab" onclick="switchView('risk')">RISK</button>
+      <button class="nav-tab" onclick="switchView('flow')">INST. FLOW</button>
+      <button class="nav-tab" onclick="switchView('backtest')">BACKTEST</button>
+      <button class="nav-tab" onclick="switchView('simulator')">SIMULATOR</button>
+      <button class="nav-tab" onclick="switchView('report')">AI REPORT</button>
+    </nav>
+  </div>
+  <div class="topbar-right">
+    <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+    <div>
+      <div class="nifty-price" id="niftyPrice">24,867.35</div>
+      <div class="nifty-change" id="niftyChange">▲ +182.40 (+0.74%)</div>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+<!-- SIDEBAR ICONS -->
+<div class="sidebar">
+  <div class="sidebar-icon active" title="Market Regime" onclick="switchView('regime');setActive(this)">⬡</div>
+  <div class="sidebar-icon" title="Price Prediction" onclick="switchView('prediction');setActive(this)">◈</div>
+  <div class="sidebar-icon" title="Volatility" onclick="switchView('volatility');setActive(this)">∿</div>
+  <div class="sidebar-icon" title="Options Chain" onclick="switchView('options');setActive(this)">⊞</div>
+  <div class="sidebar-icon" title="Strategies" onclick="switchView('strategies');setActive(this)">◎</div>
+  <div class="sidebar-icon" title="Risk" onclick="switchView('risk');setActive(this)">⚠</div>
+  <div class="sidebar-icon" title="Institutional Flow" onclick="switchView('flow');setActive(this)">⊕</div>
+  <div class="sidebar-icon" title="Backtest" onclick="switchView('backtest');setActive(this)">↺</div>
+  <div class="sidebar-icon" title="Simulator" onclick="switchView('simulator');setActive(this)">⟳</div>
+  <div class="sidebar-icon" title="AI Report" onclick="switchView('report');setActive(this)">≡</div>
+</div>
+
+<div class="content">
+
+<!-- ==============================
+     VIEW 1: REGIME
+================================-->
+<div id="view-regime" class="view active">
+  <div class="page-title">Dashboard 01 · AI Market Regime Intelligence</div>
+
+  <!-- Top stats -->
+  <div class="grid-5">
+    <div class="card">
+      <div class="card-header"><span class="card-title">NIFTY SPOT</span><span class="card-badge badge-green">LIVE</span></div>
+      <div class="stat-value">24,867</div>
+      <div class="stat-sub">▲ +182.40 (+0.74%)</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">INDIA VIX</span><span class="card-badge badge-amber">MODERATE</span></div>
+      <div class="stat-value" style="color:var(--accent-amber)">13.85</div>
+      <div class="stat-sub neg">▼ -0.42 (-2.94%)</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">PCR (OI)</span><span class="card-badge badge-blue">NEUTRAL</span></div>
+      <div class="stat-value">1.18</div>
+      <div class="stat-sub">Mildly Bullish</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">MAX PAIN</span><span class="card-badge badge-cyan">WEEKLY</span></div>
+      <div class="stat-value">24,800</div>
+      <div class="stat-sub">67 pts above</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">ATM IV</span><span class="card-badge badge-green">COMPRESS.</span></div>
+      <div class="stat-value">12.4%</div>
+      <div class="stat-sub neg">▼ 0.8% from prev</div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <!-- Probability Wheel -->
+    <div class="card">
+      <div class="card-header"><span class="card-title">Direction Probability</span><span class="card-badge badge-green">INTRADAY</span></div>
+      <div class="prob-container">
+        <div class="prob-wheel-wrap">
+          <canvas id="probWheel"></canvas>
+          <div class="prob-wheel-center">
+            <div class="val">62%</div>
+            <div class="lbl">BULLISH</div>
+          </div>
+        </div>
+        <div class="prob-bars">
+          <div class="prob-bar-row">
+            <div class="prob-bar-label"><span class="name">BULLISH</span><span class="pct" style="color:var(--accent-green)">62%</span></div>
+            <div class="prob-bar-track"><div class="prob-bar-fill" style="width:62%;background:var(--accent-green)"></div></div>
+          </div>
+          <div class="prob-bar-row">
+            <div class="prob-bar-label"><span class="name">SIDEWAYS</span><span class="pct" style="color:var(--accent-amber)">24%</span></div>
+            <div class="prob-bar-track"><div class="prob-bar-fill" style="width:24%;background:var(--accent-amber)"></div></div>
+          </div>
+          <div class="prob-bar-row">
+            <div class="prob-bar-label"><span class="name">BEARISH</span><span class="pct" style="color:var(--accent-red)">14%</span></div>
+            <div class="prob-bar-track"><div class="prob-bar-fill" style="width:14%;background:var(--accent-red)"></div></div>
+          </div>
+          <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+            <div style="font-size:10px;color:var(--text-muted);font-family:var(--font-mono)">MODEL ENSEMBLE</div>
+            <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">XGBoost + LSTM + TFT</div>
+            <div style="font-size:10px;color:var(--text-muted);margin-top:2px;font-family:var(--font-mono)">CONFIDENCE: 78.4%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Market Regime Gauge -->
+    <div class="card">
+      <div class="card-header"><span class="card-title">Market Regime</span><span class="card-badge badge-green">BULLISH TREND</span></div>
+      <div class="gauge-wrap">
+        <canvas id="gaugeChart" width="260" height="130"></canvas>
+        <div class="gauge-label" style="color:var(--accent-green)">BULLISH</div>
+        <div class="gauge-sub">TREND REGIME ACTIVE</div>
+      </div>
+      <div class="regime-timeline" id="regimeTimeline"></div>
+      <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:9px;color:var(--text-muted)">
+        <span>30 DAYS AGO</span><span>TODAY</span>
+      </div>
+    </div>
+
+    <!-- Weekly Probabilities -->
+    <div class="card">
+      <div class="card-header"><span class="card-title">Multi-Timeframe Forecast</span></div>
+      <div id="weeklyProbs"></div>
+    </div>
+  </div>
+
+  <!-- Global Variables + Regime AI Analysis -->
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header"><span class="card-title">Global Variables</span><span class="card-badge badge-blue">REAL-TIME</span></div>
+      <div class="global-grid" id="globalVars"></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">AI Regime Analysis</span></div>
+      <div class="ai-block">
+        <p><strong>Current Market Regime:</strong> Bullish Trending with Volatility Compression</p>
+        <p>NIFTY50 is exhibiting sustained momentum above the 24,750 Gamma Wall. India VIX at 13.85 signals low fear — historically favorable for call writing and directional longs. FII net buying of ₹2,847 Cr in the past 3 sessions confirms institutional accumulation.</p>
+        <p><strong>Key Signals:</strong> PCR at 1.18 (mildly bullish), declining IV (vol crush opportunity), Max Pain at 24,800 with 67 pts gap — expect gravitational pull toward 24,800 near expiry.</p>
+        <p><strong>Hurst Exponent:</strong> 0.63 (trending market). <strong>Regime confidence:</strong> 82%</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Nifty chart -->
+  <div class="card">
+    <div class="card-header"><span class="card-title">NIFTY50 Intraday with Gamma Walls</span><span class="card-badge badge-cyan">LIVE</span></div>
+    <div class="chart-wrap h260">
+      <canvas id="niftyChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ==============================
+     VIEW 2: PREDICTION
+================================-->
+<div id="view-prediction" class="view">
+  <div class="page-title">Dashboard 02 · Price Prediction & Range Forecasting</div>
+
+  <div class="grid-4">
+    <div class="card">
+      <div class="card-header"><span class="card-title">Expected High</span></div>
+      <div class="stat-value" style="color:var(--accent-green)">25,120</div>
+      <div class="stat-sub">68% CI: 25,050–25,240</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Expected Low</span></div>
+      <div class="stat-value" style="color:var(--accent-red)">24,580</div>
+      <div class="stat-sub">68% CI: 24,520–24,650</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Expected Close</span></div>
+      <div class="stat-value">24,940</div>
+      <div class="stat-sub">Median model output</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Expected Move</span></div>
+      <div class="stat-value" style="color:var(--accent-cyan)">±260</div>
+      <div class="stat-sub">Based on ATM straddle</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header"><span class="card-title">Probability Cone — Expiry</span><span class="card-badge badge-blue">WEEKLY</span></div>
+      <div class="chart-wrap h280">
+        <canvas id="coneChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Probability Distribution at Expiry</span></div>
+      <div class="chart-wrap h280">
+        <canvas id="distChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card col-span-2">
+      <div class="card-header"><span class="card-title">Fan Chart — Next 10 Sessions</span><span class="card-badge badge-purple">AI ENSEMBLE</span></div>
+      <div class="chart-wrap h220">
+        <canvas id="fanChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Confidence Ranges</span></div>
+      <div id="confRanges"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ==============================
+     VIEW 3: VOLATILITY
+================================-->
+<div id="view-volatility" class="view">
+  <div class="page-title">Dashboard 03 · Volatility Intelligence</div>
+
+  <div class="grid-5">
+    <div class="card">
+      <div class="card-header"><span class="card-title">HV (30D)</span></div>
+      <div class="stat-value">11.2%</div>
+      <div class="stat-sub">30-day realized</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">IV (ATM)</span></div>
+      <div class="stat-value" style="color:var(--accent-amber)">12.4%</div>
+      <div class="stat-sub neg">IV > HV → Overpriced</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">IV RANK</span></div>
+      <div class="stat-value" style="color:var(--accent-green)">28</div>
+      <div class="stat-sub">Low IV rank</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">IV PERCENTILE</span></div>
+      <div class="stat-value">31%</div>
+      <div class="stat-sub">Buy premium zone</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">VOL REGIME</span><span class="card-badge badge-green">LOW</span></div>
+      <div class="stat-value" style="color:var(--accent-green);font-size:16px">LOW VOL</div>
+      <div class="stat-sub">Compression active</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header"><span class="card-title">Volatility Surface</span></div>
+      <div class="heatmap-wrap">
+        <table class="vol-table" id="volSurface"></table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">IV Smile / Skew</span></div>
+      <div class="chart-wrap h220">
+        <canvas id="smileChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-header"><span class="card-title">IV Term Structure</span></div>
+      <div class="chart-wrap h160">
+        <canvas id="termChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Historical vs Realized Vol</span></div>
+      <div class="chart-wrap h160">
+        <canvas id="hvRvChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Vol Regime Classification</span></div>
+      <div id="volRegimeBox"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ==============================
+     VIEW 4: OPTION CHAIN
+================================-->
+<div id="view-options" class="view">
+  <div class="page-title">Dashboard 04 · Option Chain Intelligence</div>
+
+  <div class="grid-4">
+    <div class="card">
+      <div class="card-header"><span class="card-title">Total Call OI</span></div>
+      <div class="stat-value" style="color:var(--accent-red)">2.84 Cr</div>
+      <div class="stat-sub">↑ 14.2% buildup</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Total Put OI</span></div>
+      <div class="stat-value" style="color:var(--accent-green)">3.35 Cr</div>
+      <div class="stat-sub">↑ 8.6% buildup</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">PCR (OI)</span></div>
+      <div class="stat-value">1.18</div>
+      <div class="stat-sub">Mild bullish bias</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Max Pain Strike</span></div>
+      <div class="stat-value" style="color:var(--accent-amber)">24,800</div>
+      <div class="stat-sub">Weekly expiry</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Option Chain — OI Heatmap</span>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span class="card-badge badge-amber">WEEKLY EXPIRY</span>
+        <span style="font-size:9px;color:var(--text-muted);font-family:var(--font-mono)">NIFTY SPOT: 24,867</span>
+      </div>
+    </div>
+    <div class="heatmap-wrap">
+      <table class="heatmap-table" id="optionChain"></table>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header"><span class="card-title">OI Distribution by Strike</span></div>
+      <div class="chart-wrap h200">
+        <canvas id="oiChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Gamma Exposure Map</span></div>
+      <div class="chart-wrap h200">
+        <canvas id="gammaChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==============================
+     VIEW 5: STRATEGIES
+================================-->
+<div id="view-strategies" class="view">
+  <div class="page-title">Dashboard 05 · AI Strategy Recommendation Center</div>
+
+  <div class="grid-2">
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-header"><span class="card-title">Top Ranked Strategies</span><span class="card-badge badge-green">AI RANKED</span></div>
+        <div id="strategyList"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-header"><span class="card-title">Best Strategy: Bull Put Spread</span><span class="card-badge badge-green">SCORE: 87.4</span></div>
+        <div class="chart-wrap h200">
+          <canvas id="payoffChart"></canvas>
+        </div>
+        <div style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;font-family:var(--font-mono);font-size:10px;">
+          <div style="background:var(--bg-card2);border-radius:4px;padding:8px;border:1px solid var(--border)">
+            <div style="color:var(--text-muted)">MAX PROFIT</div>
+            <div style="color:var(--accent-green);font-size:14px;font-weight:600;margin-top:2px">₹4,800</div>
+          </div>
+          <div style="background:var(--bg-card2);border-radius:4px;padding:8px;border:1px solid var(--border)">
+            <div style="color:var(--text-muted)">MAX LOSS</div>
+            <div style="color:var(--accent-red);font-size:14px;font-weight:600;margin-top:2px">₹7,200</div>
+          </div>
+          <div style="background:var(--bg-card2);border-radius:4px;padding:8px;border:1px solid var(--border)">
+            <div style="color:var(--text-muted)">BREAKEVEN</div>
+            <div style="color:var(--accent-cyan);font-size:14px;font-weight:600;margin-top:2px">24,676</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">Greeks Radar</span></div>
+        <div class="chart-wrap h200">
+          <canvas id="greeksRadar"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">AI Strategy Explanation</span></div>
+    <div class="ai-block" style="margin-top:0">
+      <p><strong>Why Bull Put Spread?</strong> Current regime: Bullish trending with low VIX (13.85). IV Rank of 28 suggests premium is cheap; however, with directional bias strong and VIX declining, selling OTM puts while buying further OTM puts offers optimal risk-reward.</p>
+      <p><strong>Entry:</strong> Sell 24,700 PE @ 48 | Buy 24,600 PE @ 22. Net credit: ₹26 (₹1,300 per lot).</p>
+      <p><strong>Stop Loss:</strong> If NIFTY breaks below 24,700 with volume, exit position. Max loss ₹7,200 per lot.</p>
+      <p><strong>Exit Plan:</strong> Exit at 50% profit (₹650) or on expiry day if above 24,700. <strong>Probability of Profit: 78.3%</strong></p>
+    </div>
+  </div>
+</div>
+
+<!-- ==============================
+     VIEW 6: RISK
+================================-->
+<div id="view-risk" class="view">
+  <div class="page-title">Dashboard 06 · Risk Analytics Engine</div>
+
+  <div class="grid-4">
+    <div class="card">
+      <div class="card-header"><span class="card-title">VaR (95%)</span><span class="card-badge badge-red">1-DAY</span></div>
+      <div class="stat-value" style="color:var(--accent-red)">-₹8,240</div>
+      <div class="stat-sub">Per ₹1L portfolio</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">CVaR (95%)</span></div>
+      <div class="stat-value" style="color:var(--accent-red)">-₹12,600</div>
+      <div class="stat-sub">Expected tail loss</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Max Drawdown</span></div>
+      <div class="stat-value" style="color:var(--accent-amber)">-14.2%</div>
+      <div class="stat-sub">Rolling 252-day</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Margin Utilization</span></div>
+      <div class="stat-value" style="color:var(--accent-green)">42.8%</div>
+      <div class="stat-sub">Healthy buffer</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header"><span class="card-title">Risk Exposure Meter</span></div>
+      <div class="risk-meter" id="riskMeter"></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Greeks Exposure</span></div>
+      <div class="greeks-grid">
+        <div class="greek-card">
+          <div class="greek-symbol" style="color:var(--accent-blue)">Δ</div>
+          <div class="greek-val" style="color:var(--accent-blue)">+0.42</div>
+          <div class="greek-lbl">DELTA</div>
+        </div>
+        <div class="greek-card">
+          <div class="greek-symbol" style="color:var(--accent-purple)">Γ</div>
+          <div class="greek-val" style="color:var(--accent-purple)">0.018</div>
+          <div class="greek-lbl">GAMMA</div>
+        </div>
+        <div class="greek-card">
+          <div class="greek-symbol" style="color:var(--accent-amber)">ν</div>
+          <div class="greek-val" style="color:var(--accent-amber)">-124</div>
+          <div class="greek-lbl">VEGA</div>
+        </div>
+        <div class="greek-card">
+          <div class="greek-symbol" style="color:var(--accent-green)">θ</div>
+          <div class="greek-val" style="color:var(--accent-green)">+68</div>
+          <div class="greek-lbl">THETA</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">Stress Test Scenarios</span></div>
+    <div class="chart-wrap h220">
+      <canvas id="stressChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ==============================
+     VIEW 7: FLOW
+================================-->
+<div id="view-flow" class="view">
+  <div class="page-title">Dashboard 07 · Institutional Flow Intelligence</div>
+
+  <div class="grid-4">
+    <div class="card">
+      <div class="card-header"><span class="card-title">FII Net (Today)</span><span class="card-badge badge-green">BUYING</span></div>
+      <div class="stat-value" style="color:var(--accent-green)">+₹2,847 Cr</div>
+      <div class="stat-sub">3D avg: +₹1,940 Cr</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">DII Net (Today)</span><span class="card-badge badge-red">SELLING</span></div>
+      <div class="stat-value" style="color:var(--accent-red)">-₹1,124 Cr</div>
+      <div class="stat-sub">Profit booking</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">FII OI (F&O)</span></div>
+      <div class="stat-value" style="color:var(--accent-green)">+32,480</div>
+      <div class="stat-sub">Long futures added</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Prop. Desk</span><span class="card-badge badge-amber">NEUTRAL</span></div>
+      <div class="stat-value">-₹284 Cr</div>
+      <div class="stat-sub">Minor selling</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header"><span class="card-title">Participant Wise OI — Futures</span></div>
+      <div class="chart-wrap h220">
+        <canvas id="participantChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">FII/DII Flow — 20 Sessions</span></div>
+      <div class="chart-wrap h220">
+        <canvas id="flowChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">Unusual Options Activity — Smart Money Tracker</span><span class="card-badge badge-red">ALERT</span></div>
+    <table class="flow-table">
+      <thead>
+        <tr>
+          <th>TIME</th><th>STRIKE</th><th>TYPE</th><th>EXPIRY</th>
+          <th>QTY (LOTS)</th><th>PREMIUM</th><th>OI CHANGE</th><th>SIGNAL</th><th>CATEGORY</th>
+        </tr>
+      </thead>
+      <tbody id="flowTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ==============================
+     VIEW 8: BACKTEST
+================================-->
+<div id="view-backtest" class="view">
+  <div class="page-title">Dashboard 08 · Strategy Backtesting Laboratory</div>
+
+  <div class="grid-5">
+    <div class="card">
+      <div class="card-header"><span class="card-title">CAGR</span></div>
+      <div class="stat-value" style="color:var(--accent-green)">34.8%</div>
+      <div class="stat-sub">12-month backtest</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Sharpe Ratio</span></div>
+      <div class="stat-value" style="color:var(--accent-green)">2.14</div>
+      <div class="stat-sub">Risk-adjusted alpha</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Sortino Ratio</span></div>
+      <div class="stat-value" style="color:var(--accent-green)">2.87</div>
+      <div class="stat-sub">Downside deviation</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Max Drawdown</span></div>
+      <div class="stat-value" style="color:var(--accent-red)">-9.4%</div>
+      <div class="stat-sub">Worst peak-to-trough</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Win Rate</span></div>
+      <div class="stat-value" style="color:var(--accent-green)">72.4%</div>
+      <div class="stat-sub">Out of 214 trades</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header"><span class="card-title">Equity Curve</span><span class="card-badge badge-green">+₹3.48L</span></div>
+      <div class="chart-wrap h220">
+        <canvas id="equityChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Drawdown Curve</span></div>
+      <div class="chart-wrap h220">
+        <canvas id="ddChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">Strategy Comparison Table</span></div>
+    <table class="bt-table">
+      <thead>
+        <tr>
+          <th>Strategy</th><th>Trades</th><th>Win Rate</th><th>CAGR</th><th>Sharpe</th><th>Sortino</th><th>Max DD</th><th>Avg P&L</th>
+        </tr>
+      </thead>
+      <tbody id="btTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ==============================
+     VIEW 9: SIMULATOR
+================================-->
+<div id="view-simulator" class="view">
+  <div class="page-title">Dashboard 09 · What-If Scenario Simulator</div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-header"><span class="card-title">Scenario Controls</span></div>
+      <div class="sim-slider-wrap">
+        <div class="sim-slider-label"><span>NIFTY MOVE (pts)</span><span id="niftyMoveVal">0</span></div>
+        <input type="range" min="-500" max="500" value="0" step="25" id="niftyMove" oninput="updateSim()">
+        <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:9px;color:var(--text-muted);margin-top:4px"><span>-500</span><span>+500</span></div>
+      </div>
+      <div class="sim-slider-wrap">
+        <div class="sim-slider-label"><span>VIX CHANGE (%)</span><span id="vixMoveVal">0%</span></div>
+        <input type="range" min="-50" max="50" value="0" step="5" id="vixMove" oninput="updateSim()">
+        <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:9px;color:var(--text-muted);margin-top:4px"><span>-50%</span><span>+50%</span></div>
+      </div>
+      <div class="sim-slider-wrap">
+        <div class="sim-slider-label"><span>DAYS TO EXPIRY</span><span id="dteMoveVal">3</span></div>
+        <input type="range" min="0" max="30" value="3" step="1" id="dteMove" oninput="updateSim()">
+      </div>
+
+      <div style="margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button onclick="setScenario(100,0,3)" style="background:rgba(0,232,122,0.1);border:1px solid rgba(0,232,122,0.3);color:var(--accent-green);padding:8px;border-radius:4px;cursor:pointer;font-family:var(--font-mono);font-size:10px;">NIFTY +100</button>
+        <button onclick="setScenario(-100,0,3)" style="background:rgba(255,77,109,0.1);border:1px solid rgba(255,77,109,0.3);color:var(--accent-red);padding:8px;border-radius:4px;cursor:pointer;font-family:var(--font-mono);font-size:10px;">NIFTY -100</button>
+        <button onclick="setScenario(0,20,3)" style="background:rgba(255,190,61,0.1);border:1px solid rgba(255,190,61,0.3);color:var(--accent-amber);padding:8px;border-radius:4px;cursor:pointer;font-family:var(--font-mono);font-size:10px;">VIX +20%</button>
+        <button onclick="setScenario(0,-20,3)" style="background:rgba(0,212,255,0.1);border:1px solid rgba(0,212,255,0.3);color:var(--accent-cyan);padding:8px;border-radius:4px;cursor:pointer;font-family:var(--font-mono);font-size:10px;">VIX -20%</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><span class="card-title">Simulated P&L Output</span></div>
+      <div class="grid-2" style="gap:10px;margin-bottom:16px;">
+        <div style="background:var(--bg-card2);border-radius:6px;padding:12px;border:1px solid var(--border);text-align:center">
+          <div style="font-size:10px;color:var(--text-muted);font-family:var(--font-mono);margin-bottom:4px">PORTFOLIO P&L</div>
+          <div id="simPnL" style="font-family:var(--font-mono);font-size:22px;font-weight:600;color:var(--accent-green)">+₹0</div>
+        </div>
+        <div style="background:var(--bg-card2);border-radius:6px;padding:12px;border:1px solid var(--border);text-align:center">
+          <div style="font-size:10px;color:var(--text-muted);font-family:var(--font-mono);margin-bottom:4px">PROB. OF PROFIT</div>
+          <div id="simPop" style="font-family:var(--font-mono);font-size:22px;font-weight:600;color:var(--accent-cyan)">78.3%</div>
+        </div>
+      </div>
+      <div id="simGreeks"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">P&L Simulation Chart</span></div>
+    <div class="chart-wrap h220">
+      <canvas id="simChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ==============================
+     VIEW 10: REPORT
+================================-->
+<div id="view-report" class="view">
+  <div class="page-title">Dashboard 10 · AI Trading Report</div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+        <div>
+          <div style="font-family:var(--font-mono);font-size:9px;color:var(--text-muted);letter-spacing:0.15em;margin-bottom:4px">SESSION REPORT</div>
+          <div style="font-size:16px;font-weight:600">NIFTY50 Analytics</div>
+          <div style="font-size:11px;color:var(--text-secondary);font-family:var(--font-mono);margin-top:2px" id="reportDate"></div>
+        </div>
+        <div style="text-align:right">
+          <div class="card-badge badge-green" style="font-size:10px;padding:4px 10px;">CONFIDENCE</div>
+          <div style="font-family:var(--font-mono);font-size:24px;font-weight:600;color:var(--accent-green);margin-top:4px">82%</div>
+        </div>
+      </div>
+      <div class="confidence-bar-wrap">
+        <div class="confidence-label"><span>Model Confidence Score</span><span>82 / 100</span></div>
+        <div class="confidence-bar-bg"><div class="confidence-bar-fill" style="width:82%"></div></div>
+      </div>
+
+      <div class="ai-report-section">
+        <h3>1. Market Regime</h3>
+        <ul class="report-list">
+          <li><span>Regime</span><strong><span class="tag badge-green">Bullish Trending</span></strong></li>
+          <li><span>Hurst Exponent</span><strong>0.63 (Trending)</strong></li>
+          <li><span>Vol Regime</span><strong><span class="tag badge-green">Low Volatility</span></strong></li>
+          <li><span>Regime Duration</span><strong>8 sessions</strong></li>
+        </ul>
+      </div>
+
+      <div class="ai-report-section">
+        <h3>2. Direction Probability</h3>
+        <ul class="report-list">
+          <li><span>Bullish (Intraday)</span><strong style="color:var(--accent-green)">62%</strong></li>
+          <li><span>Bullish (Weekly)</span><strong style="color:var(--accent-green)">71%</strong></li>
+          <li><span>Bullish (Monthly)</span><strong style="color:var(--accent-green)">58%</strong></li>
+        </ul>
+      </div>
+
+      <div class="ai-report-section">
+        <h3>3. Price Range Forecast</h3>
+        <ul class="report-list">
+          <li><span>Expected High</span><strong>25,120</strong></li>
+          <li><span>Expected Low</span><strong>24,580</strong></li>
+          <li><span>Expected Close</span><strong>24,940</strong></li>
+          <li><span>68% Range</span><strong>24,650 – 25,080</strong></li>
+          <li><span>95% Range</span><strong>24,450 – 25,280</strong></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ai-report-section">
+        <h3>4. Volatility Forecast</h3>
+        <ul class="report-list">
+          <li><span>India VIX (Forecast)</span><strong>13.2 – 14.8</strong></li>
+          <li><span>ATM IV (Forecast)</span><strong>11.8 – 13.2%</strong></li>
+          <li><span>IV Direction</span><strong>Compressing ↓</strong></li>
+        </ul>
+      </div>
+
+      <div class="ai-report-section">
+        <h3>5. Top Strategies</h3>
+        <ul class="report-list">
+          <li><span>Best Strategy</span><strong>Bull Put Spread (87.4)</strong></li>
+          <li><span>Alternative</span><strong>Iron Condor (81.2)</strong></li>
+          <li><span>Hedge</span><strong>Protective Put (74.8)</strong></li>
+        </ul>
+      </div>
+
+      <div class="ai-report-section">
+        <h3>6. Risk Summary</h3>
+        <ul class="report-list">
+          <li><span>VaR (95%, 1D)</span><strong style="color:var(--accent-red)">-₹8,240</strong></li>
+          <li><span>CVaR</span><strong style="color:var(--accent-red)">-₹12,600</strong></li>
+          <li><span>Portfolio Delta</span><strong>+0.42</strong></li>
+          <li><span>Margin Utilization</span><strong>42.8%</strong></li>
+        </ul>
+      </div>
+
+      <div class="ai-report-section">
+        <h3>7. Institutional Flow</h3>
+        <ul class="report-list">
+          <li><span>FII Stance</span><strong style="color:var(--accent-green)">Aggressive Buying</strong></li>
+          <li><span>DII Stance</span><strong style="color:var(--accent-red)">Mild Selling</strong></li>
+          <li><span>Smart Money</span><strong style="color:var(--accent-green)">Long Bias</strong></li>
+        </ul>
+      </div>
+
+      <div class="ai-block" style="margin-top:16px">
+        <p><strong>AI Synthesis:</strong> All indicators point to a continuation of the current bullish regime. Low VIX, FII buying, declining IV, and Hurst exponent above 0.6 favor directional strategies. Recommend Bull Put Spread for current week expiry, with Iron Condor as alternative if NIFTY gaps above 25,000 at open.</p>
+        <p><strong>Key Risk:</strong> Any global selloff triggered by US Fed commentary or crude oil spike above $90 could rapidly unwind the setup. Monitor VIX closely — a breach above 16 warrants immediate position adjustment.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- .content -->
+</div><!-- .main -->
+
+<script>
+// =============================================
+//  UTILS & DATA
+// =============================================
+const C = {
+  green: '#00e87a', red: '#ff4d6d', amber: '#ffbe3d',
+  blue: '#4d7eff', cyan: '#00d4ff', purple: '#b06eff',
+  bg: '#0f1220', bg2: '#131726',
+  text: '#e8ecff', textDim: '#7a85b0',
+  border: 'rgba(99,132,255,0.15)'
+};
+
+const chartDefaults = {
+  color: C.textDim,
+  font: { family: "'IBM Plex Mono', monospace", size: 10 }
+};
+Chart.defaults.color = chartDefaults.color;
+Chart.defaults.font = chartDefaults.font;
+
+function gridStyle() {
+  return { color: 'rgba(99,132,255,0.08)', lineWidth: 0.5 };
+}
+function tickStyle() {
+  return { color: C.textDim, font: { family: "'IBM Plex Mono', monospace", size: 9 } };
+}
+
+// =============================================
+//  NAVIGATION
+// =============================================
+function switchView(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('view-' + id).classList.add('active');
+  const tabs = document.querySelectorAll('.nav-tab');
+  const viewMap = ['regime','prediction','volatility','options','strategies','risk','flow','backtest','simulator','report'];
+  const idx = viewMap.indexOf(id);
+  if (idx >= 0) tabs[idx].classList.add('active');
+  lazyInit(id);
+}
+function setActive(el) {
+  document.querySelectorAll('.sidebar-icon').forEach(i => i.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// Track initialized charts
+const initialized = {};
+
+function lazyInit(id) {
+  if (initialized[id]) return;
+  initialized[id] = true;
+  setTimeout(() => {
+    const inits = {
+      regime: initRegime,
+      prediction: initPrediction,
+      volatility: initVolatility,
+      options: initOptions,
+      strategies: initStrategies,
+      risk: initRisk,
+      flow: initFlow,
+      backtest: initBacktest,
+      simulator: initSimulator,
+      report: initReport
+    };
+    if (inits[id]) inits[id]();
+  }, 50);
+}
+
+// =============================================
+//  PRICE TICKER ANIMATION
+// =============================================
+let basePrice = 24867.35;
+setInterval(() => {
+  basePrice += (Math.random() - 0.48) * 8;
+  const change = basePrice - 24684.95;
+  document.getElementById('niftyPrice').textContent = basePrice.toFixed(2);
+  const changeEl = document.getElementById('niftyChange');
+  const pct = (change / 24684.95 * 100).toFixed(2);
+  if (change >= 0) {
+    changeEl.textContent = `▲ +${change.toFixed(2)} (+${pct}%)`;
+    changeEl.style.color = C.green;
+  } else {
+    changeEl.textContent = `▼ ${change.toFixed(2)} (${pct}%)`;
+    changeEl.style.color = C.red;
+  }
+}, 2000);
+
+// =============================================
+//  REGIME DASHBOARD
+// =============================================
+function initRegime() {
+  // Probability Wheel
+  new Chart(document.getElementById('probWheel'), {
+    type: 'doughnut',
+    data: {
+      datasets: [{
+        data: [62, 24, 14],
+        backgroundColor: [C.green, C.amber, C.red],
+        borderColor: C.bg,
+        borderWidth: 3,
+        hoverOffset: 4
+      }]
+    },
+    options: {
+      cutout: '70%',
+      plugins: { legend: { display: false }, tooltip: { enabled: false } },
+      animation: { duration: 1000 }
+    }
+  });
+
+  // Gauge
+  const gCtx = document.getElementById('gaugeChart').getContext('2d');
+  const gradient = gCtx.createLinearGradient(0, 0, 260, 0);
+  gradient.addColorStop(0, C.red);
+  gradient.addColorStop(0.5, C.amber);
+  gradient.addColorStop(1, C.green);
+  new Chart(gCtx, {
+    type: 'doughnut',
+    data: {
+      datasets: [{
+        data: [75, 25],
+        backgroundColor: [gradient, 'rgba(255,255,255,0.04)'],
+        borderColor: 'transparent',
+        borderWidth: 0
+      }]
+    },
+    options: {
+      circumference: 180, rotation: -90,
+      cutout: '72%',
+      plugins: { legend: { display: false }, tooltip: { enabled: false } }
+    }
+  });
+
+  // Regime Timeline
+  const regimes = [
+    { label: 'BEAR', color: C.red, flex: 1 },
+    { label: 'SIDE', color: C.amber, flex: 1 },
+    { label: 'BULL', color: C.green, flex: 2 },
+    { label: 'SIDE', color: C.amber, flex: 1 },
+    { label: 'BULL', color: C.green, flex: 3 }
+  ];
+  const tl = document.getElementById('regimeTimeline');
+  regimes.forEach(r => {
+    const seg = document.createElement('div');
+    seg.className = 'regime-seg';
+    seg.style.cssText = `flex:${r.flex};background:${r.color}22;color:${r.color};border-right:1px solid var(--bg-primary)`;
+    seg.textContent = r.label;
+    tl.appendChild(seg);
+  });
+
+  // Weekly Probs
+  const wp = document.getElementById('weeklyProbs');
+  const frames = [
+    { label: 'INTRADAY', bull: 62, side: 24, bear: 14 },
+    { label: 'NEXT DAY', bull: 58, side: 28, bear: 14 },
+    { label: 'WEEKLY', bull: 71, side: 18, bear: 11 },
+    { label: 'MONTHLY', bull: 58, side: 22, bear: 20 }
+  ];
+  frames.forEach(f => {
+    wp.innerHTML += `
+    <div style="margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border)">
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+        <span style="font-family:var(--font-mono);font-size:9px;color:var(--text-muted);letter-spacing:0.1em">${f.label}</span>
+        <span style="font-family:var(--font-mono);font-size:10px;color:${C.green};font-weight:600">${f.bull}% BULL</span>
+      </div>
+      <div style="display:flex;height:6px;border-radius:3px;overflow:hidden;gap:1px">
+        <div style="flex:${f.bull};background:${C.green}88"></div>
+        <div style="flex:${f.side};background:${C.amber}88"></div>
+        <div style="flex:${f.bear};background:${C.red}88"></div>
+      </div>
+    </div>`;
+  });
+
+  // Global Variables
+  const globals = [
+    { name: 'USDINR', val: '83.42', chg: '-0.08', pos: false },
+    { name: 'DXY', val: '104.82', chg: '+0.14', pos: true },
+    { name: 'CRUDE', val: '$82.40', chg: '+0.62', pos: true },
+    { name: 'GOLD', val: '$2,318', chg: '+4.20', pos: true },
+    { name: 'US10Y', val: '4.28%', chg: '-0.02', pos: false },
+    { name: 'S&P500', val: '5,280', chg: '+12.4', pos: true },
+    { name: 'NASDAQ', val: '18,420', chg: '+84.2', pos: true },
+    { name: 'VIX(US)', val: '12.84', chg: '-0.32', pos: false }
+  ];
+  const gEl = document.getElementById('globalVars');
+  globals.forEach(g => {
+    const chgColor = g.pos ? C.green : C.red;
+    const arrow = g.pos ? '▲' : '▼';
+    gEl.innerHTML += `<div class="global-item">
+      <div class="g-name">${g.name}</div>
+      <div class="g-val">${g.val}</div>
+      <div class="g-chg" style="color:${chgColor}">${arrow} ${g.chg}</div>
+    </div>`;
+  });
+
+  // NIFTY Intraday Chart
+  const times = [];
+  const prices = [];
+  let p = 24684;
+  for (let h = 9; h <= 15; h++) {
+    for (let m = h===9?15:0; m < 60; m += 5) {
+      if (h === 15 && m > 30) break;
+      times.push(`${h}:${m.toString().padStart(2,'0')}`);
+      p += (Math.random() - 0.46) * 20;
+      prices.push(+p.toFixed(2));
+    }
+  }
+  const gammaWalls = [
+    { strike: 25000, type: 'call_wall' },
+    { strike: 24700, type: 'put_wall' }
+  ];
+  new Chart(document.getElementById('niftyChart'), {
+    type: 'line',
+    data: {
+      labels: times,
+      datasets: [{
+        data: prices,
+        borderColor: C.cyan,
+        borderWidth: 1.5,
+        pointRadius: 0,
+        fill: true,
+        backgroundColor: 'rgba(0,212,255,0.05)',
+        tension: 0.3
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        annotation: {
+          annotations: {
+            callWall: { type: 'line', yMin: 25000, yMax: 25000, borderColor: C.red, borderWidth: 1, borderDash: [4,3], label: { content: 'CALL WALL 25000', display: true, color: C.red, font: { size: 9, family: 'IBM Plex Mono' }, position: 'end', yAdjust: -10 } },
+            putWall: { type: 'line', yMin: 24700, yMax: 24700, borderColor: C.green, borderWidth: 1, borderDash: [4,3], label: { content: 'PUT WALL 24700', display: true, color: C.green, font: { size: 9, family: 'IBM Plex Mono' }, position: 'end', yAdjust: 10 } }
+          }
+        }
+      },
+      scales: {
+        x: { grid: gridStyle(), ticks: { ...tickStyle(), maxTicksLimit: 10 } },
+        y: { grid: gridStyle(), ticks: tickStyle(), position: 'right' }
+      }
+    }
+  });
+}
+
+// =============================================
+//  PREDICTION DASHBOARD
+// =============================================
+function initPrediction() {
+  const labels = ['Today', 'D+1', 'D+2', 'D+3', 'D+4', 'D+5', 'D+6', 'D+7', 'D+8', 'D+9', 'Expiry'];
+  const base = 24867;
+  const mu = 15, sigma = 80;
+  const med = labels.map((_, i) => +(base + mu * i + (Math.random()-0.5)*20).toFixed(2));
+  const upper1 = med.map((v, i) => +(v + sigma * Math.sqrt(i+1) * 0.8).toFixed(2));
+  const lower1 = med.map((v, i) => +(v - sigma * Math.sqrt(i+1) * 0.8).toFixed(2));
+  const upper2 = med.map((v, i) => +(v + sigma * Math.sqrt(i+1) * 1.6).toFixed(2));
+  const lower2 = med.map((v, i) => +(v - sigma * Math.sqrt(i+1) * 1.6).toFixed(2));
+
+  new Chart(document.getElementById('coneChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { data: upper2, borderColor: 'rgba(255,77,109,0.15)', borderWidth: 1, borderDash: [3,3], pointRadius: 0, fill: false },
+        { data: upper1, borderColor: 'rgba(255,190,61,0.4)', borderWidth: 1, borderDash: [3,3], pointRadius: 0, fill: '+1', backgroundColor: 'rgba(255,190,61,0.04)' },
+        { data: med, borderColor: C.cyan, borderWidth: 2, pointRadius: 2, pointBackgroundColor: C.cyan, fill: false },
+        { data: lower1, borderColor: 'rgba(255,190,61,0.4)', borderWidth: 1, borderDash: [3,3], pointRadius: 0, fill: false },
+        { data: lower2, borderColor: 'rgba(255,77,109,0.15)', borderWidth: 1, borderDash: [3,3], pointRadius: 0, fill: '-1', backgroundColor: 'rgba(255,77,109,0.04)' }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: gridStyle(), ticks: tickStyle() },
+        y: { grid: gridStyle(), ticks: tickStyle(), position: 'right' }
+      }
+    }
+  });
+
+  // Distribution
+  const strikes = [];
+  const probs = [];
+  for (let s = 24200; s <= 25500; s += 50) {
+    strikes.push(s);
+    const z = (s - 24940) / 300;
+    probs.push(+(Math.exp(-0.5 * z * z) / (300 * Math.sqrt(2 * Math.PI)) * 50).toFixed(4));
+  }
+  new Chart(document.getElementById('distChart'), {
+    type: 'bar',
+    data: {
+      labels: strikes,
+      datasets: [{
+        data: probs,
+        backgroundColor: strikes.map(s => s < 24650 ? 'rgba(255,77,109,0.5)' : s > 25080 ? 'rgba(255,77,109,0.5)' : 'rgba(0,212,255,0.5)'),
+        borderColor: 'transparent',
+        borderWidth: 0
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: gridStyle(), ticks: { ...tickStyle(), maxTicksLimit: 8 } },
+        y: { grid: gridStyle(), ticks: tickStyle(), display: false }
+      }
+    }
+  });
+
+  // Fan chart
+  const fanData = [];
+  let fp = 24867;
+  for (let i = 0; i < 10; i++) { fp += 15 + (Math.random()-0.4)*40; fanData.push(+fp.toFixed(2)); }
+  new Chart(document.getElementById('fanChart'), {
+    type: 'line',
+    data: {
+      labels: labels.slice(0, 10),
+      datasets: [
+        { data: fanData.map((v,i) => v + 200*Math.sqrt(i+1)), borderColor: 'rgba(0,232,122,0.15)', borderWidth:1, pointRadius:0, fill:false },
+        { data: fanData.map((v,i) => v + 100*Math.sqrt(i+1)), borderColor: 'rgba(0,232,122,0.35)', borderWidth:1, pointRadius:0, fill:'+1', backgroundColor:'rgba(0,232,122,0.04)' },
+        { data: fanData, borderColor: C.green, borderWidth: 2, pointRadius: 2, pointBackgroundColor: C.green, fill: false },
+        { data: fanData.map((v,i) => v - 100*Math.sqrt(i+1)), borderColor: 'rgba(255,77,109,0.35)', borderWidth:1, pointRadius:0, fill:false },
+        { data: fanData.map((v,i) => v - 200*Math.sqrt(i+1)), borderColor: 'rgba(255,77,109,0.15)', borderWidth:1, pointRadius:0, fill:'-1', backgroundColor:'rgba(255,77,109,0.04)' }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: gridStyle(), ticks: tickStyle() },
+        y: { grid: gridStyle(), ticks: tickStyle(), position: 'right' }
+      }
+    }
+  });
+
+  // Confidence ranges
+  const cr = document.getElementById('confRanges');
+  const ranges = [
+    { label: '68% Confidence', low: 24650, high: 25080, color: C.green },
+    { label: '95% Confidence', low: 24450, high: 25280, color: C.amber },
+    { label: '99% Confidence', low: 24200, high: 25520, color: C.red }
+  ];
+  ranges.forEach(r => {
+    cr.innerHTML += `<div style="margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:10px;margin-bottom:6px">
+        <span style="color:var(--text-muted)">${r.label}</span>
+        <span style="color:${r.color}">${r.low} – ${r.high}</span>
+      </div>
+      <div style="position:relative;height:24px;background:rgba(255,255,255,0.04);border-radius:4px">
+        <div style="position:absolute;left:${(r.low-24000)/2000*100}%;width:${(r.high-r.low)/2000*100}%;height:100%;background:${r.color}33;border-left:2px solid ${r.color};border-right:2px solid ${r.color};border-radius:2px"></div>
+        <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:2px;height:100%;background:${C.cyan}77"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:9px;color:var(--text-muted);margin-top:3px">
+        <span>${r.low}</span><span>24,867 (SPOT)</span><span>${r.high}</span>
+      </div>
+    </div>`;
+  });
+}
+
+// =============================================
+//  VOLATILITY DASHBOARD
+// =============================================
+function initVolatility() {
+  // Vol Surface Table
+  const expiries = ['WEEKLY', 'BIWEEKLY', 'MONTHLY', 'QUARTERLY'];
+  const strikes = [-4,-3,-2,-1,'ATM',1,2,3,4];
+  let t = '<thead><tr><th>STRIKE</th>';
+  expiries.forEach(e => t += `<th>${e}</th>`);
+  t += '</tr></thead><tbody>';
+  const baseIVs = { 'WEEKLY': 12.4, 'BIWEEKLY': 13.2, 'MONTHLY': 14.8, 'QUARTERLY': 16.2 };
+  strikes.forEach(s => {
+    const isATM = s === 'ATM';
+    t += `<tr>`;
+    const skew = typeof s === 'number' ? Math.abs(s) * 0.8 + (s < 0 ? 1.5 : 0) : 0;
+    const strikeLabel = typeof s === 'number' ? `${s > 0 ? '+' : ''}${s}%` : s;
+    t += `<td class="strike${isATM ? ' atm' : ''}" style="color:${isATM ? C.amber : ''}">${strikeLabel}</td>`;
+    expiries.forEach(e => {
+      const iv = (baseIVs[e] + skew + (Math.random()-0.5)*0.5).toFixed(1);
+      const intensity = Math.min(1, (iv - 10) / 15);
+      const r = Math.round(255 * intensity), g = Math.round(190 * (1-intensity)), b = 0;
+      t += `<td><span class="vol-cell" style="background:rgba(${r},${g},${b},0.15);color:rgba(${r+50},${g+50},${b+50},0.9)">${iv}%</span></td>`;
+    });
+    t += '</tr>';
+  });
+  t += '</tbody>';
+  document.getElementById('volSurface').innerHTML = t;
+
+  // IV Smile
+  const smileStrikes = [-4,-3,-2,-1,0,1,2,3,4].map(s => 24867 + s * 100);
+  const callIV = [18.2, 16.4, 14.8, 13.1, 12.4, 13.0, 13.8, 14.9, 16.2];
+  const putIV = [20.1, 17.8, 15.6, 13.8, 12.4, 12.9, 13.5, 14.4, 15.8];
+  new Chart(document.getElementById('smileChart'), {
+    type: 'line',
+    data: {
+      labels: smileStrikes,
+      datasets: [
+        { label: 'Call IV', data: callIV, borderColor: C.red, borderWidth: 2, pointRadius: 3, pointBackgroundColor: C.red, tension: 0.4, fill: false },
+        { label: 'Put IV', data: putIV, borderColor: C.green, borderWidth: 2, pointRadius: 3, pointBackgroundColor: C.green, tension: 0.4, fill: false }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: gridStyle(), ticks: { ...tickStyle(), maxTicksLimit: 6 } },
+        y: { grid: gridStyle(), ticks: { ...tickStyle(), callback: v => v + '%' }, position: 'right' }
+      }
+    }
+  });
+
+  // Term Structure
+  new Chart(document.getElementById('termChart'), {
+    type: 'line',
+    data: {
+      labels: ['1W', '2W', '1M', '2M', '3M', '6M', '1Y'],
+      datasets: [{
+        data: [12.4, 13.2, 14.8, 15.6, 16.2, 17.1, 18.4],
+        borderColor: C.purple,
+        borderWidth: 2,
+        pointRadius: 3,
+        pointBackgroundColor: C.purple,
+        fill: true,
+        backgroundColor: 'rgba(176,110,255,0.07)',
+        tension: 0.4
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: gridStyle(), ticks: tickStyle() },
+        y: { grid: gridStyle(), ticks: { ...tickStyle(), callback: v => v + '%' }, position: 'right' }
+      }
+    }
+  });
+
+  // HV vs RV
+  const hvData = Array.from({length: 20}, () => +(11 + Math.random()*2).toFixed(1));
+  const rvData = Array.from({length: 20}, () => +(9.5 + Math.random()*2.5).toFixed(1));
+  new Chart(document.getElementById('hvRvChart'), {
+    type: 'line',
+    data: {
+      labels: Array.from({length: 20}, (_,i) => `D-${20-i}`),
+      datasets: [
+        { label: 'HV', data: hvData, borderColor: C.amber, borderWidth: 1.5, pointRadius: 0, fill: false, tension: 0.3 },
+        { label: 'RV', data: rvData, borderColor: C.blue, borderWidth: 1.5, pointRadius: 0, fill: false, tension: 0.3 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: gridStyle(), ticks: { ...tickStyle(), maxTicksLimit: 6 } },
+        y: { grid: gridStyle(), ticks: tickStyle(), position: 'right' }
+      }
+    }
+  });
+
+  // Vol Regime Box
+  const vrb = document.getElementById('volRegimeBox');
+  const regimes2 = [
+    { name: 'PANIC', range: 'VIX > 25', active: false, color: C.red },
+    { name: 'HIGH', range: 'VIX 18-25', active: false, color: C.amber },
+    { name: 'NORMAL', range: 'VIX 14-18', active: false, color: C.blue },
+    { name: 'LOW', range: 'VIX < 14', active: true, color: C.green }
+  ];
+  regimes2.forEach(r => {
+    vrb.innerHTML += `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;margin-bottom:6px;border-radius:4px;border:1px solid ${r.active ? r.color+'55' : 'var(--border)'};background:${r.active ? r.color+'11' : 'transparent'}">
+      <div>
+        <div style="font-family:var(--font-mono);font-size:11px;font-weight:600;color:${r.active ? r.color : 'var(--text-secondary)'}">${r.name} VOLATILITY</div>
+        <div style="font-size:9px;color:var(--text-muted);font-family:var(--font-mono);margin-top:2px">${r.range}</div>
+      </div>
+      ${r.active ? `<div class="card-badge badge-green">ACTIVE</div>` : `<div style="width:6px;height:6px;border-radius:50%;background:var(--text-muted)"></div>`}
+    </div>`;
+  });
+}
+
+// =============================================
+//  OPTIONS CHAIN
+// =============================================
+function initOptions() {
+  const spot = 24867;
+  const strikes = [24500,24600,24700,24750,24800,24850,24900,24950,25000,25100,25200,25300];
+
+  let thead = '<thead><tr>';
+  ['CALL OI','CHG OI','VOLUME','IV','DELTA','STRIKE','DELTA','IV','VOLUME','CHG OI','PUT OI'].forEach(h => {
+    thead += `<th style="color:${['CALL OI','CHG OI','VOLUME','IV','DELTA'].includes(h) ? '#ff4d6d88' : ['PUT OI'].includes(h) ? '#00e87a88' : 'var(--text-muted)'}">${h}</th>`;
+  });
+  thead += '</tr></thead>';
+
+  let tbody = '<tbody>';
+  strikes.forEach(s => {
+    const isATM = Math.abs(s - spot) < 75;
+    const dist = (s - spot) / spot;
+    const callIV = (12.4 + Math.abs(dist)*150 + (dist<0?2:0)).toFixed(1);
+    const putIV = (12.4 + Math.abs(dist)*160 + (dist>0?1.5:0)).toFixed(1);
+    const callDelta = Math.max(0.01, Math.min(0.99, 0.5 - dist*4)).toFixed(2);
+    const putDelta = (-1 + +callDelta).toFixed(2);
+    const callOI = Math.round((3000000 - Math.abs(s-24900)*5000) * (0.8 + Math.random()*0.4));
+    const putOI = Math.round((3200000 - Math.abs(s-24800)*5000) * (0.8 + Math.random()*0.4));
+    const callVol = Math.round(callOI * 0.08 * Math.random());
+    const putVol = Math.round(putOI * 0.08 * Math.random());
+    const callChg = Math.round((Math.random()-0.4)*callOI*0.05);
+    const putChg = Math.round((Math.random()-0.4)*putOI*0.05);
+
+    const callIntensity = Math.min(1, callOI / 3000000);
+    const putIntensity = Math.min(1, putOI / 3200000);
+    const callBg = `rgba(255,77,109,${callIntensity * 0.3})`;
+    const putBg = `rgba(0,232,122,${putIntensity * 0.3})`;
+    const atmBg = isATM ? 'background:rgba(255,190,61,0.06)' : '';
+
+    tbody += `<tr>
+      <td><span class="heat-cell" style="background:${callBg};color:#ff8fa3;text-align:right">${(callOI/100000).toFixed(1)}L</span></td>
+      <td style="color:${callChg>0?C.green:C.red};font-family:var(--font-mono);font-size:10px">${callChg>0?'+':''}${(callChg/1000).toFixed(0)}K</td>
+      <td style="font-family:var(--font-mono);font-size:10px;color:var(--text-secondary)">${(callVol/1000).toFixed(0)}K</td>
+      <td style="font-family:var(--font-mono);font-size:10px;color:${C.amber}">${callIV}%</td>
+      <td style="font-family:var(--font-mono);font-size:10px;color:${C.red}">${callDelta}</td>
+      <td class="strike${isATM?' atm':''}" style="${atmBg};color:${isATM?C.amber:'var(--text-primary)'};font-weight:600">${s}${isATM?' ◆':''}</td>
+      <td style="font-family:var(--font-mono);font-size:10px;color:${C.green}">${putDelta}</td>
+      <td style="font-family:var(--font-mono);font-size:10px;color:${C.amber}">${putIV}%</td>
+      <td style="font-family:var(--font-mono);font-size:10px;color:var(--text-secondary)">${(putVol/1000).toFixed(0)}K</td>
+      <td style="color:${putChg>0?C.green:C.red};font-family:var(--font-mono);font-size:10px">${putChg>0?'+':''}${(putChg/1000).toFixed(0)}K</td>
+      <td><span class="heat-cell" style="background:${putBg};color:#52f0a0">${(putOI/100000).toFixed(1)}L</span></td>
+    </tr>`;
+  });
+  tbody += '</tbody>';
+  document.getElementById('optionChain').innerHTML = thead + tbody;
+
+  // OI Bar Chart
+  new Chart(document.getElementById('oiChart'), {
+    type: 'bar',
+    data: {
+      labels: strikes,
+      datasets: [
+        { label: 'Call OI', data: strikes.map(s => Math.max(0, (3000000 - Math.abs(s-24900)*5000) * (0.7 + Math.random()*0.5) / 100000)), backgroundColor: 'rgba(255,77,109,0.5)', borderColor: 'rgba(255,77,109,0.8)', borderWidth: 1 },
+        { label: 'Put OI', data: strikes.map(s => -(Math.max(0, (3200000 - Math.abs(s-24800)*5000) * (0.7 + Math.random()*0.5) / 100000))), backgroundColor: 'rgba(0,232,122,0.5)', borderColor: 'rgba(0,232,122,0.8)', borderWidth: 1 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: gridStyle(), ticks: { ...tickStyle(), maxTicksLimit: 8 } },
+        y: { grid: gridStyle(), ticks: tickStyle(), stacked: false }
+      }
+    }
+  });
+
+  // Gamma exposure
+  new Chart(document.getElementById('gammaChart'), {
+    type: 'bar',
+    data: {
+      labels: strikes,
+      datasets: [{
+        data: strikes.map(s => {
+          const d = (s - 25000) / 200;
+          return +(Math.exp(-0.5*d*d) * (Math.random()*0.4+0.8) * (s < spot ? -1 : 1)).toFixed(3);
+        }),
+        backgroundColor: strikes.map(s => s < spot ? 'rgba(0,232,122,0.5)' : 'rgba(255,77,109,0.5)'),
+        borderColor: strikes.map(s => s < spot ? 'rgba(0,232,122,0.8)' : 'rgba(255,77,109,0.8)'),
+        borderWidth: 1
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: gridStyle(), ticks: { ...tickStyle(), maxTicksLimit: 8 } },
+        y: { grid: gridStyle(), ticks: tickStyle() }
+      }
+    }
+  });
+}
+
+// =============================================
+//  STRATEGIES
+// =============================================
+function initStrategies() {
+  const strategies = [
+    { rank: 1, name: 'Bull Put Spread', type: 'Bullish', score: 87.4, pop: 78.3, exp: '+₹1,300', color: C.green },
+    { rank: 2, name: 'Short Strangle', type: 'Neutral', score: 81.2, pop: 72.1, exp: '+₹2,100', color: C.green },
+    { rank: 3, name: 'Iron Condor', type: 'Neutral', score: 78.6, pop: 68.4, exp: '+₹1,800', color: C.amber },
+    { rank: 4, name: 'Bull Call Spread', type: 'Bullish', score: 74.2, pop: 64.7, exp: '+₹2,400', color: C.amber },
+    { rank: 5, name: 'Call Ratio Spread', type: 'Bullish', score: 71.8, pop: 61.2, exp: '+₹1,600', color: C.amber },
+    { rank: 6, name: 'Short Straddle', type: 'Neutral', score: 68.4, pop: 58.3, exp: '+₹3,200', color: C.red },
+    { rank: 7, name: 'Calendar Spread', type: 'Neutral', score: 64.1, pop: 55.8, exp: '+₹900', color: C.red },
+    { rank: 8, name: 'Synthetic Long', type: 'Bullish', score: 61.7, pop: 52.4, exp: '+₹4,100', color: C.red }
+  ];
+
+  const sl = document.getElementById('strategyList');
+  strategies.forEach(s => {
+    const badgeColor = s.rank === 1 ? 'badge-green' : s.rank <= 3 ? 'badge-amber' : 'badge-red';
+    sl.innerHTML += `<div class="strat-card${s.rank===1?' top':''}">
+      <div class="strat-rank">#${s.rank}</div>
+      <div style="flex:1">
+        <div style="font-weight:600;font-size:13px;margin-bottom:2px">${s.name}</div>
+        <div style="font-size:10px;color:var(--text-muted);font-family:var(--font-mono)">${s.type} · PoP: ${s.pop}% · Exp: ${s.exp}</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-family:var(--font-mono);font-size:16px;font-weight:600;color:${s.color}">${s.score}</div>
+        <div class="score-bar-mini"><div class="score-bar-fill" style="width:${s.score}%;background:${s.color}77"></div></div>
+      </div>
+    </div>`;
+  });
+
+  // Payoff Chart
+  const niftyRange = [];
+  const pnl = [];
+  for (let p = 24200; p <= 25600; p += 50) {
+    niftyRange.push(p);
+    if (p >= 24700) pnl.push(Math.min(4800, (p - 24676) * 4.8));
+    else if (p >= 24600) pnl.push(Math.max(-7200, (p - 24700) * 72));
+    else pnl.push(-7200);
+  }
+  new Chart(document.getElementById('payoffChart'), {
+    type: 'line',
+    data: {
+      labels: niftyRange,
+      datasets: [{
+        data: pnl,
+        borderColor: pnl.map((v, i) => v >= 0 ? C.green : C.red),
+        segment: { borderColor: ctx => ctx.p1.parsed.y >= 0 ? C.green : C.red },
+        borderWidth: 2,
+        pointRadius: 0,
+        fill: true,
+        backgroundColor: pnl.map(v => v >= 0 ? 'rgba(0,232,122,0.08)' : 'rgba(255,77,109,0.08)'),
+        tension: 0.1
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: gridStyle(), ticks: { ...tickStyle(), maxTicksLimit: 6 } },
+        y: { grid: gridStyle(), ticks: { ...tickStyle(), callback: v => '₹' + v.toLocaleString() }, position: 'right' }
+      }
+    }
+  });
+
+  // Greeks Radar
+  new Chart(document.getElementById('greeksRadar'), {
+    type: 'radar',
+    data: {
+      labels: ['Delta', 'Gamma', 'Vega', 'Theta', 'Rho', 'Charm'],
+      datasets: [{
+        data: [65, 35, 40, 80, 20, 45],
+        borderColor: C.cyan,
+        borderWidth: 1.5,
+        backgroundColor: 'rgba(0,212,255,0.1)',
+        pointBackgroundColor: C.cyan,
+        pointRadius: 3
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        r: {
+          grid: { color: 'rgba(99,132,255,0.1)' },
+          ticks: { display: false },
+          pointLabels: { font: { family: 'IBM Plex Mono', size: 9 }, color: C.textDim }
+        }
+      }
+    }
+  });
+}
+
+// =============================================
+//  RISK DASHBOARD
+// =============================================
+function initRisk() {
+  const risks = [
+    { name: 'DELTA EXP', val: '+0.42', bar: 42, color: C.blue },
+    { name: 'GAMMA EXP', val: '0.018', bar: 18, color: C.purple },
+    { name: 'VEGA EXP', val: '-124', bar: 62, color: C.amber },
+    { name: 'THETA EXP', val: '+68/d', bar: 68, color: C.green },
+    { name: 'VAR (95%)', val: '8.24%', bar: 8, color: C.red },
+    { name: 'CVAR', val: '12.6%', bar: 13, color: C.red },
+    { name: 'MAX DD', val: '14.2%', bar: 14, color: C.amber },
+    { name: 'MARGIN', val: '42.8%', bar: 43, color: C.green }
+  ];
+  const rm = document.getElementById('riskMeter');
+  risks.forEach(r => {
+    rm.innerHTML += `<div class="risk-row">
+      <div class="risk-name">${r.name}</div>
+      <div class="risk-bar-track"><div class="risk-bar-fill" style="width:${r.bar}%;background:${r.color}88"></div></div>
+      <div class="risk-val" style="color:${r.color}">${r.val}</div>
+    </div>`;
+  });
+
+  // Stress Test
+  const scenarios = [
+    'NIFTY -5%', 'NIFTY -3%', 'NIFTY -1%', 'NIFTY +1%', 'NIFTY +3%', 'NIFTY +5%',
+    'VIX +50%', 'VIX +30%', 'VIX -30%'
+  ];
+  const pnls = [-42000, -24000, -8000, 4800, 4800, 4800, -18000, -11000, 7200];
+  new Chart(document.getElementById('stressChart'), {
+    type: 'bar',
+    data: {
+      labels: scenarios,
+      datasets: [{
+        data: pnls,
+        backgroundColor: pnls.map(v => v >= 0 ? 'rgba(0,232,122,0.5)' : 'rgba(255,77,109,0.5)'),
+        borderColor: pnls.map(v => v >= 0 ? 'rgba(0,232,122,0.8)' : 'rgba(255,77,109,0.8)'),
+        borderWidth: 1
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: gridStyle(), ticks: tickStyle() },
+        y: { grid: gridStyle(), ticks: { ...tickStyle(), callback: v => '₹' + (v/1000).toFixed(0) + 'K' }, position: 'right' }
+      }
+    }
+  });
+}
+
+// =============================================
+//  INSTITUTIONAL FLOW
+// =============================================
+function initFlow() {
+  // Participant Chart
+  new Chart(document.getElementById('participantChart'), {
+    type: 'bar',
+    data: {
+      labels: ['FII', 'DII', 'Prop', 'Retail', 'Client'],
+      datasets: [
+        { label: 'Long', data: [142400, 89200, 34100, 284000, 56800], backgroundColor: 'rgba(0,232,122,0.5)', borderColor: C.green, borderWidth: 1 },
+        { label: 'Short', data: [-98200, -112400, -41800, -312000, -48200], backgroundColor: 'rgba(255,77,109,0.5)', borderColor: C.red, borderWidth: 1 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: gridStyle(), ticks: tickStyle() },
+        y: { grid: gridStyle(), ticks: { ...tickStyle(), callback: v => (v/1000).toFixed(0)+'K' } }
+      }
+    }
+  });
+
+  // Flow Chart
+  const flowDays = Array.from({length: 20}, (_,i) => `D-${19-i}`);
+  const fiiFlow = Array.from({length: 20}, () => (Math.random()-0.38)*5000);
+  const diiFlow = Array.from({length: 20}, () => (Math.random()-0.52)*3000);
+  new Chart(document.getElementById('flowChart'), {
+    type: 'bar',
+    data: {
+      labels: flowDays,
+      datasets: [
+        { label: 'FII', data: fiiFlow, backgroundColor: fiiFlow.map(v => v >= 0 ? 'rgba(0,232,122,0.5)' : 'rgba(255,77,109,0.4)'), borderWidth: 0 },
+        { label: 'DII', data: diiFlow, backgroundColor: diiFlow.map(v => v >= 0 ? 'rgba(77,126,255,0.5)' : 'rgba(255,190,61,0.4)'), borderWidth: 0 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: gridStyle(), ticks: { ...tickStyle(), maxTicksLimit: 8 } },
+        y: { grid: gridStyle(), ticks: { ...tickStyle(), callback: v => (v/100).toFixed(0)+'Cr' } }
+      }
+    }
+  });
+
+  // Flow Table
+  const flows = [
+    { time:'09:28','strike':'25,000 CE','type':'CALL','expiry':'27 Jun','qty':1240,'prem':'₹82','oiChg':'+4.2L','signal':'BLOCK TRADE','cat':'BULLISH HEDGE'},
+    { time:'09:45','strike':'24,600 PE','type':'PUT','expiry':'27 Jun','qty':890,'prem':'₹34','oiChg':'+2.1L','signal':'SMART MONEY','cat':'BEARISH HEDGE'},
+    { time:'10:12','strike':'25,200 CE','type':'CALL','expiry':'27 Jun','qty':2100,'prem':'₹28','oiChg':'+8.4L','signal':'UNUSUAL OI','cat':'SPECULATION'},
+    { time:'11:34','strike':'24,700 PE','type':'PUT','expiry':'27 Jun','qty':560,'prem':'₹48','oiChg':'+1.6L','signal':'DEALER HEDGE','cat':'MARKET MAKER'},
+    { time:'12:48','strike':'25,000 CE','type':'CALL','expiry':'25 Jul','qty':1800,'prem':'₹142','oiChg':'+6.1L','signal':'FII BLOCK','cat':'DIRECTIONAL BUY'}
+  ];
+  const tb = document.getElementById('flowTableBody');
+  flows.forEach(f => {
+    const isCall = f.type === 'CALL';
+    tb.innerHTML += `<tr>
+      <td style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted)">${f.time}</td>
+      <td style="font-family:var(--font-mono);font-weight:600;color:${isCall?C.red:C.green}">${f.strike}</td>
+      <td><span class="card-badge ${isCall?'badge-red':'badge-green'}">${f.type}</span></td>
+      <td style="font-family:var(--font-mono);font-size:10px;color:var(--text-secondary)">${f.expiry}</td>
+      <td style="font-family:var(--font-mono);font-size:11px;font-weight:600">${f.qty}</td>
+      <td style="font-family:var(--font-mono);color:var(--accent-amber)">${f.prem}</td>
+      <td style="font-family:var(--font-mono);color:${C.green}">${f.oiChg}</td>
+      <td><span class="card-badge badge-amber" style="font-size:9px">${f.signal}</span></td>
+      <td style="font-size:11px;color:var(--text-secondary)">${f.cat}</td>
+    </tr>`;
+  });
+}
+
+// =============================================
+//  BACKTEST
+// =============================================
+function initBacktest() {
+  // Equity Curve
+  let eq = 100000;
+  const eqData = [eq];
+  const eqLabels = ['Jan'];
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  months.forEach(m => {
+    for (let d = 0; d < 4; d++) {
+      eq *= 1 + (Math.random() * 0.04 - 0.01);
+      eqData.push(+eq.toFixed(0));
+    }
+    eqLabels.push(m);
+  });
+  new Chart(document.getElementById('equityChart'), {
+    type: 'line',
+    data: {
+      labels: eqData.map((_,i) => i),
+      datasets: [{
+        data: eqData,
+        borderColor: C.green,
+        borderWidth: 1.5,
+        pointRadius: 0,
+        fill: true,
+        backgroundColor: 'rgba(0,232,122,0.06)',
+        tension: 0.3
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: gridStyle(), ticks: { display: false } },
+        y: { grid: gridStyle(), ticks: { ...tickStyle(), callback: v => '₹' + (v/1000).toFixed(0) + 'K' }, position: 'right' }
+      }
+    }
+  });
+
+  // Drawdown
+  let peak = 100000, ddData = [0];
+  for (let i = 1; i < eqData.length; i++) {
+    if (eqData[i] > peak) peak = eqData[i];
+    ddData.push(+((eqData[i] - peak) / peak * 100).toFixed(2));
+  }
+  new Chart(document.getElementById('ddChart'), {
+    type: 'line',
+    data: {
+      labels: ddData.map((_,i)=>i),
+      datasets: [{
+        data: ddData,
+        borderColor: C.red,
+        borderWidth: 1.5,
+        pointRadius: 0,
+        fill: true,
+        backgroundColor: 'rgba(255,77,109,0.08)',
+        tension: 0.3
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: gridStyle(), ticks: { display: false } },
+        y: { grid: gridStyle(), ticks: { ...tickStyle(), callback: v => v + '%' }, position: 'right' }
+      }
+    }
+  });
+
+  // Backtest Table
+  const strats = [
+    ['Bull Put Spread', 214, '72.4%', '34.8%', 2.14, 2.87, '-9.4%', '+₹1,840'],
+    ['Iron Condor', 188, '68.1%', '28.6%', 1.92, 2.41, '-7.8%', '+₹1,420'],
+    ['Short Strangle', 156, '65.4%', '42.1%', 1.74, 2.18, '-12.4%', '+₹2,180'],
+    ['Short Straddle', 124, '58.2%', '38.4%', 1.54, 1.98, '-18.6%', '+₹2,640'],
+    ['Calendar Spread', 98, '61.7%', '22.4%', 1.82, 2.24, '-6.2%', '+₹980'],
+    ['Bull Call Spread', 142, '55.8%', '18.4%', 1.32, 1.62, '-11.8%', '+₹1,240']
+  ];
+  const tb = document.getElementById('btTableBody');
+  strats.forEach((s, i) => {
+    const color = i === 0 ? C.green : i < 3 ? C.amber : C.textDim;
+    tb.innerHTML += `<tr>
+      <td style="color:${color}">${s[0]}</td>
+      <td style="color:var(--text-secondary)">${s[1]}</td>
+      <td style="color:${parseFloat(s[2]) > 65 ? C.green : C.amber}">${s[2]}</td>
+      <td style="color:${parseFloat(s[3]) > 30 ? C.green : C.amber}">${s[3]}</td>
+      <td style="color:${parseFloat(s[4]) > 1.8 ? C.green : C.amber}">${s[4]}</td>
+      <td style="color:${parseFloat(s[5]) > 2.0 ? C.green : C.amber}">${s[5]}</td>
+      <td style="color:${parseFloat(s[6]) > -10 ? C.green : C.red}">${s[6]}</td>
+      <td style="color:${C.green}">${s[7]}</td>
+    </tr>`;
+  });
+}
+
+// =============================================
+//  SIMULATOR
+// =============================================
+let simChart = null;
+function initSimulator() {
+  renderSimChart(0, 0, 3);
+  renderSimGreeks(0, 0, 3);
+}
+
+function setScenario(nifty, vix, dte) {
+  document.getElementById('niftyMove').value = nifty;
+  document.getElementById('vixMove').value = vix;
+  document.getElementById('dteMove').value = dte;
+  updateSim();
+}
+
+function updateSim() {
+  const nm = +document.getElementById('niftyMove').value;
+  const vm = +document.getElementById('vixMove').value;
+  const dte = +document.getElementById('dteMove').value;
+  document.getElementById('niftyMoveVal').textContent = (nm >= 0 ? '+' : '') + nm;
+  document.getElementById('vixMoveVal').textContent = (vm >= 0 ? '+' : '') + vm + '%';
+  document.getElementById('dteMoveVal').textContent = dte;
+
+  // Simple P&L estimation for Bull Put Spread
+  const basePnL = nm >= 0 ? Math.min(4800, nm * 4.8 + (vm < 0 ? 400 : 0)) : Math.max(-7200, -Math.abs(nm) * 20 + (vm > 0 ? -vm*80 : 0));
+  const pop = Math.max(10, Math.min(95, 78.3 + nm * 0.08 - vm * 0.3));
+  document.getElementById('simPnL').textContent = (basePnL >= 0 ? '+₹' : '-₹') + Math.abs(Math.round(basePnL)).toLocaleString();
+  document.getElementById('simPnL').style.color = basePnL >= 0 ? C.green : C.red;
+  document.getElementById('simPop').textContent = pop.toFixed(1) + '%';
+
+  renderSimChart(nm, vm, dte);
+  renderSimGreeks(nm, vm, dte);
+}
+
+function renderSimChart(nm, vm, dte) {
+  const range = [];
+  const pnl = [];
+  for (let p = 24200; p <= 25600; p += 50) {
+    range.push(p);
+    const dist = p - 24867 - nm;
+    if (dist + 167 >= 0) pnl.push(Math.min(4800, (dist + 167) * 4.2 - dte * 30));
+    else if (dist + 267 >= 0) pnl.push(Math.max(-7200, (dist + 167) * 60));
+    else pnl.push(-7200);
+  }
+  if (simChart) simChart.destroy();
+  simChart = new Chart(document.getElementById('simChart'), {
+    type: 'line',
+    data: {
+      labels: range,
+      datasets: [{
+        data: pnl,
+        segment: { borderColor: ctx => ctx.p1.parsed.y >= 0 ? C.green : C.red },
+        borderWidth: 2,
+        pointRadius: 0,
+        fill: true,
+        backgroundColor: ctx => {
+          const g = ctx.chart.ctx.createLinearGradient(0, 0, 0, 220);
+          g.addColorStop(0, 'rgba(0,232,122,0.1)');
+          g.addColorStop(1, 'rgba(255,77,109,0.1)');
+          return g;
+        },
+        tension: 0.2
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: gridStyle(), ticks: { ...tickStyle(), maxTicksLimit: 7 } },
+        y: { grid: gridStyle(), ticks: { ...tickStyle(), callback: v => '₹' + v.toLocaleString() }, position: 'right' }
+      }
+    }
+  });
+}
+
+function renderSimGreeks(nm, vm, dte) {
+  const sg = document.getElementById('simGreeks');
+  const delta = (0.42 + nm * 0.0004).toFixed(3);
+  const gamma = (0.018 - Math.abs(nm) * 0.00001).toFixed(4);
+  const vega = (-124 + vm * 2.4).toFixed(1);
+  const theta = (68 - dte * 8).toFixed(1);
+  sg.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    ${[['Δ Delta', delta, C.blue],['Γ Gamma', gamma, C.purple],['ν Vega', vega, C.amber],['θ Theta', theta, C.green]].map(g =>
+      `<div style="background:var(--bg-card2);border:1px solid var(--border);border-radius:6px;padding:10px;text-align:center">
+        <div style="font-size:10px;color:var(--text-muted);font-family:var(--font-mono);margin-bottom:4px">${g[0]}</div>
+        <div style="font-family:var(--font-mono);font-size:16px;font-weight:600;color:${g[2]}">${g[1]}</div>
+      </div>`
+    ).join('')}
+  </div>`;
+}
+
+// =============================================
+//  REPORT
+// =============================================
+function initReport() {
+  const now = new Date();
+  document.getElementById('reportDate').textContent = now.toLocaleDateString('en-IN', { weekday:'long', year:'numeric', month:'long', day:'numeric' }) + ' · ' + now.toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+}
+
+// =============================================
+//  INIT
+// =============================================
+window.addEventListener('DOMContentLoaded', () => {
+  initRegime();
+  initialized['regime'] = true;
+});
+</script>
+</body>
+</html>
